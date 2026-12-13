@@ -1,5 +1,15 @@
 # To-Do List App
 
+## Todoist sync
+
+This app can cache active Todoist tasks in the `TO_DO_LIST` KV namespace:
+
+1. Ensure the Worker has a `TODOIST_API_TOKEN` secret.
+2. Deploy this repository. The `/todoist` route is available for manual sync.
+3. Use **Sync now** on `/todoist`, or wait for the `*/15 * * * *` cron refresh.
+
+The cache key is `todoist:tasks`. Sync reads remain in KV if Todoist is unavailable; a failed API response does not replace the cached list with an empty list.
+
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/templates/tree/main/to-do-list-kv-template)
 
 ![To-Do List Template Preview](https://imagedelivery.net/wSMYJvS3Xw-n339CbDyDIA/923473bc-a285-487c-93db-e0ddea3d3700/public)

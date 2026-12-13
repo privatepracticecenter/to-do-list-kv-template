@@ -3,6 +3,7 @@ import { createRequestHandler, type ServerBuild } from "@remix-run/cloudflare";
 // @ts-ignore This file won’t exist if it hasn’t yet been built
 import * as build from "./build/server";
 import { getLoadContext } from "./load-context";
+import { syncTodoistTasks } from "./app/lib/todoist.server";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const handleRemixRequest = createRequestHandler(build as any as ServerBuild);
@@ -34,5 +35,12 @@ export default {
 			console.log(error);
 			return new Response("An unexpected error occurred", { status: 500 });
 		}
+	},
+	async scheduled(_event, env, ctx) {
+		ctx.waitUntil(
+			syncTodoistTasks(env.TO_DO_LIST, env.TODOIST_API_TOKEN).catch((error) => {
+				console.error("Scheduled Todoist sync failed", error);
+			}),
+		);
 	},
 } satisfies ExportedHandler<Env>;

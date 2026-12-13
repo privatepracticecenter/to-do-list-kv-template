@@ -3,6 +3,7 @@
 // Runtime types generated with workerd@1.20260921.1 2025-10-08 nodejs_compat
 interface __BaseEnv_Env {
 	TO_DO_LIST: KVNamespace;
+	TODOIST_API_TOKEN: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
