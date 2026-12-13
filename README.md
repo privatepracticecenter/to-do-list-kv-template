@@ -2,13 +2,14 @@
 
 ## Todoist sync
 
-This app can cache active Todoist tasks in the `TO_DO_LIST` KV namespace:
+The app can mirror one private to-do list to Todoist. Set both Worker secrets:
 
-1. Ensure the Worker has a `TODOIST_API_TOKEN` secret.
-2. Deploy this repository. The `/todoist` route is available for manual sync.
-3. Use **Sync now** on `/todoist`, or wait for the `*/15 * * * *` cron refresh.
+- `TODOIST_API_TOKEN`: your Todoist API token.
+- `TODOIST_SYNC_LIST_ID`: a long, random list ID reserved for the private list. Keep it secret.
 
-The cache key is `todoist:tasks`. Sync reads remain in KV if Todoist is unavailable; a failed API response does not replace the cached list with an empty list.
+Set them with `npx wrangler secret put TODOIST_API_TOKEN` and `npx wrangler secret put TODOIST_SYNC_LIST_ID`.
+
+Open `/<TODOIST_SYNC_LIST_ID>` to use the connected list. New todos, completion changes, and deletions are mirrored to Todoist. Use **Sync existing todos** to send todos already in that list. Other random lists in the public app are not synced. The `/todoist` path is reserved for setup guidance and does not create a todo list.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/templates/tree/main/to-do-list-kv-template)
 

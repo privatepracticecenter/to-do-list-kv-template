@@ -3,6 +3,7 @@ interface Todo {
 	text: string;
 	completed: boolean;
 	createdAt: number;
+	todoistTaskId?: string;
 }
 
 /**
@@ -50,9 +51,7 @@ export class TodoManager {
 		};
 		const todos = await this.list();
 		todos.push(newTodo);
-		await this.kv.put(this.todosKey, JSON.stringify(todos), {
-			expirationTtl: 300,
-		});
+		await this.kv.put(this.todosKey, JSON.stringify(todos));
 		return newTodo;
 	}
 
@@ -69,22 +68,35 @@ export class TodoManager {
 			throw new Error(`Todo with id ${id} not found`);
 		}
 		todos[todoIndex].completed = !todos[todoIndex].completed;
-		await this.kv.put(this.todosKey, JSON.stringify(todos), {
-			expirationTtl: 300,
-		});
+		await this.kv.put(this.todosKey, JSON.stringify(todos));
 		return todos[todoIndex];
+	}
+
+	async setTodoistTaskId(id: string, todoistTaskId: string): Promise<void> {
+		const todos = await this.list();
+		const todo = todos.find((item) => item.id === id);
+		if (!todo) {
+			throw new Error(`Todo with id ${id} not found`);
+		}
+		todo.todoistTaskId = todoistTaskId;
+		await this.kv.put(this.todosKey, JSON.stringify(todos));
+	}
+
+	async get(id: string): Promise<Todo | undefined> {
+		const todos = await this.list();
+		return todos.find((todo) => todo.id === id);
 	}
 
 	/**
 	 * Deletes a todo item
 	 * @param id - The unique identifier of the todo item to delete
-	 * @returns Promise that resolves when the deletion is complete
+	 * @returns The deleted todo, if it existed
 	 */
-	async delete(id: string): Promise<void> {
+	async delete(id: string): Promise<Todo | undefined> {
 		const todos = await this.list();
+		const deletedTodo = todos.find((todo) => todo.id === id);
 		const newTodos = todos.filter((todo) => todo.id !== id);
-		await this.kv.put(this.todosKey, JSON.stringify(newTodos), {
-			expirationTtl: 300,
-		});
+		await this.kv.put(this.todosKey, JSON.stringify(newTodos));
+		return deletedTodo;
 	}
 }

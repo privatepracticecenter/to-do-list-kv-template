@@ -1,63 +1,96 @@
-interface TodoistTask {
-	id: string;
-	content: string;
-	description?: string;
-	completed: boolean;
-	due?: {
-		date: string;
-		datetime?: string;
-		string?: string;
-	};
-	priority: number;
-	project_id: string;
-	section_id?: string;
-	parent_id?: string;
-	order: number;
-	labels: string[];
-	url: string;
-}
+import type { TodoManager } from "~/to-do-manager";
 
-export interface TodoistCache {
-	tasks: TodoistTask[];
-	fetchedAt: string;
-}
+const TODOIST_API_URL = "https://api.todoist.com/rest/v2/tasks";
 
-const CACHE_KEY = "todoist:tasks";
-const TODOIST_TASKS_URL = "https://api.todoist.com/rest/v2/tasks";
-
-export async function syncTodoistTasks(
-	kv: KVNamespace,
-	token: string,
-): Promise<TodoistCache> {
+function getAuthorization(token: string): HeadersInit {
 	if (!token) {
 		throw new Error("TODOIST_API_TOKEN is not configured");
 	}
+	return { Authorization: `Bearer ${token}` };
+}
 
-	const response = await fetch(TODOIST_TASKS_URL, {
-		headers: {
-			Authorization: `Bearer ${token}`,
-		},
-	});
-
+async function ensureSuccess(response: Response, operation: string) {
 	if (!response.ok) {
 		const body = await response.text();
 		throw new Error(
-			`Todoist sync failed (${response.status}): ${body || response.statusText}`,
+			`Todoist ${operation} failed (${response.status}): ${body || response.statusText}`,
 		);
 	}
-
-	const tasks = (await response.json()) as TodoistTask[];
-	const cache: TodoistCache = {
-		tasks,
-		fetchedAt: new Date().toISOString(),
-	};
-
-	await kv.put(CACHE_KEY, JSON.stringify(cache));
-	return cache;
 }
 
-export async function getCachedTodoistTasks(
-	kv: KVNamespace,
-): Promise<TodoistCache | null> {
-	return await kv.get<TodoistCache>(CACHE_KEY, "json");
+export async function createTodoistTask(
+	token: string,
+	text: string,
+): Promise<string> {
+	const response = await fetch(TODOIST_API_URL, {
+		method: "POST",
+		headers: {
+			...getAuthorization(token),
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify({ content: text }),
+	});
+	await ensureSuccess(response, "task creation");
+
+	const task: unknown = await response.json();
+	if (
+		!task ||
+		typeof task !== "object" ||
+		!("id" in task) ||
+		typeof task.id !== "string"
+	) {
+		throw new Error("Todoist task creation returned an invalid response");
+	}
+	return task.id;
+}
+
+export async function setTodoistTaskCompleted(
+	token: string,
+	taskId: string,
+	completed: boolean,
+): Promise<void> {
+	const response = await fetch(
+		`${TODOIST_API_URL}/${encodeURIComponent(taskId)}/${completed ? "close" : "reopen"}`,
+		{
+			method: "POST",
+			headers: getAuthorization(token),
+		},
+	);
+	await ensureSuccess(response, completed ? "task completion" : "task reopening");
+}
+
+export async function deleteTodoistTask(
+	token: string,
+	taskId: string,
+): Promise<void> {
+	const response = await fetch(
+		`${TODOIST_API_URL}/${encodeURIComponent(taskId)}`,
+		{
+			method: "DELETE",
+			headers: getAuthorization(token),
+		},
+	);
+	if (response.status === 404) {
+		return;
+	}
+	await ensureSuccess(response, "task deletion");
+}
+
+export async function syncTodoistTodos(
+	todoManager: TodoManager,
+	token: string,
+): Promise<number> {
+	let synced = 0;
+	for (const todo of await todoManager.list()) {
+		let taskId = todo.todoistTaskId;
+		if (!taskId) {
+			taskId = await createTodoistTask(token, todo.text);
+			await todoManager.setTodoistTaskId(todo.id, taskId);
+		}
+		if (todo.completed) {
+			await setTodoistTaskCompleted(token, taskId, true);
+		}
+		synced++;
+	}
+	return synced;
 }
