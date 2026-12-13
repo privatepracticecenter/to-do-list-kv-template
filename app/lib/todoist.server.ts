@@ -1,63 +1,62 @@
-interface TodoistTask {
-	id: string;
-	content: string;
-	description?: string;
-	completed: boolean;
-	due?: {
-		date: string;
-		datetime?: string;
-		string?: string;
-	};
-	priority: number;
-	project_id: string;
-	section_id?: string;
-	parent_id?: string;
-	order: number;
-	labels: string[];
-	url: string;
-}
-
-export interface TodoistCache {
-	tasks: TodoistTask[];
-	fetchedAt: string;
-}
-
-const CACHE_KEY = "todoist:tasks";
 const TODOIST_TASKS_URL = "https://api.todoist.com/rest/v2/tasks";
 
-export async function syncTodoistTasks(
-	kv: KVNamespace,
+async function todoistRequest(
 	token: string,
-): Promise<TodoistCache> {
+	url: string,
+	method: "POST" | "DELETE",
+	body?: unknown,
+): Promise<Response> {
 	if (!token) {
 		throw new Error("TODOIST_API_TOKEN is not configured");
 	}
 
-	const response = await fetch(TODOIST_TASKS_URL, {
+	const response = await fetch(url, {
+		method,
 		headers: {
 			Authorization: `Bearer ${token}`,
+			...(body ? { "Content-Type": "application/json" } : {}),
 		},
+		...(body ? { body: JSON.stringify(body) } : {}),
 	});
 
 	if (!response.ok) {
-		const body = await response.text();
+		const detail = await response.text();
 		throw new Error(
-			`Todoist sync failed (${response.status}): ${body || response.statusText}`,
+			`Todoist request failed (${response.status}): ${detail || response.statusText}`,
 		);
 	}
-
-	const tasks = (await response.json()) as TodoistTask[];
-	const cache: TodoistCache = {
-		tasks,
-		fetchedAt: new Date().toISOString(),
-	};
-
-	await kv.put(CACHE_KEY, JSON.stringify(cache));
-	return cache;
+	return response;
 }
 
-export async function getCachedTodoistTasks(
-	kv: KVNamespace,
-): Promise<TodoistCache | null> {
-	return await kv.get<TodoistCache>(CACHE_KEY, "json");
+export async function createTodoistTask(
+	token: string,
+	content: string,
+): Promise<{ id: string }> {
+	const response = await todoistRequest(token, TODOIST_TASKS_URL, "POST", {
+		content,
+	});
+	return (await response.json()) as { id: string };
+}
+
+export async function setTodoistTaskCompleted(
+	token: string,
+	taskId: string,
+	completed: boolean,
+): Promise<void> {
+	await todoistRequest(
+		token,
+		`${TODOIST_TASKS_URL}/${encodeURIComponent(taskId)}/${completed ? "close" : "reopen"}`,
+		"POST",
+	);
+}
+
+export async function deleteTodoistTask(
+	token: string,
+	taskId: string,
+): Promise<void> {
+	await todoistRequest(
+		token,
+		`${TODOIST_TASKS_URL}/${encodeURIComponent(taskId)}`,
+		"DELETE",
+	);
 }

@@ -4,6 +4,7 @@
 interface __BaseEnv_Env {
 	TO_DO_LIST: KVNamespace;
 	TODOIST_API_TOKEN: string;
+	TODOIST_SYNC_LIST_ID?: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {

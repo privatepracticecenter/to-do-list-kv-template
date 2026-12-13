@@ -78,4 +78,28 @@ describe("TodoManager", () => {
 			expect(storedTodos).toEqual([todo2]);
 		});
 	});
+
+	describe("Todoist linkage", () => {
+		it("stores the Todoist task id and follows completion changes", async () => {
+			const todo = await manager.create("Synced todo");
+			await manager.setTodoistTaskId(todo.id, "todoist-task-id");
+
+			expect(await manager.list()).toEqual([
+				expect.objectContaining({
+					id: todo.id,
+					todoistTaskId: "todoist-task-id",
+					todoistCompleted: false,
+				}),
+			]);
+
+			await manager.toggle(todo.id);
+			expect(await manager.list()).toEqual([
+				expect.objectContaining({
+					id: todo.id,
+					completed: true,
+					todoistCompleted: true,
+				}),
+			]);
+		});
+	});
 });
